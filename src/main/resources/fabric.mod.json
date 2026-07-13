@@ -1,0 +1,22 @@
+{
+  "schemaVersion": 1,
+  "id": "custom_bariton_mod",
+  "version": "1.0.0",
+  "name": "Custom Bariton Mod",
+  "description": "Mines Ore in /warp mines",
+  "authors": [
+    "You"
+  ],
+  "environment": "client",
+  "entrypoints": {
+    "client": [
+      "com.example.custom_bariton_mod.CustomBaritonModClient"
+    ]
+  },
+  "depends": {
+    "fabricloader": ">=0.16.0",
+    "minecraft": "~1.21.11",
+    "fabric-api": "*"
+  }
+}
+
