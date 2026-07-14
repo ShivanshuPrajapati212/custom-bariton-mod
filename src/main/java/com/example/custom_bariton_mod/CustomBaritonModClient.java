@@ -3,10 +3,10 @@ package com.example.custom_bariton_mod;
 import net.fabricmc.api.ClientModInitializer;
 import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientTickEvents;
 import net.fabricmc.fabric.api.client.message.v1.ClientSendMessageEvents;
-import net.minecraft.client.MinecraftClient;
-import net.minecraft.client.network.ClientPlayerEntity;
-import net.minecraft.text.Text;
-import net.minecraft.util.math.Vec3d;
+import net.minecraft.client.Minecraft;
+import net.minecraft.client.player.LocalPlayer;
+import net.minecraft.network.chat.Component;
+import net.minecraft.world.phys.Vec3;
 
 import baritone.api.BaritoneAPI;
 import baritone.api.IBaritone;
@@ -27,11 +27,10 @@ public class CustomBaritonModClient implements ClientModInitializer {
     private State state = State.IDLE;
 
     private String lastCommand = null;
-    private Vec3d lastPos = null;
+    private Vec3 lastPos = null;
     private int stuckTicks = 0;
     private int sampleTickCounter = 0;
     private int actionTickCounter = 0;
-    private boolean triedPlainBackupThisEvent = false;
 
     @Override
     public void onInitializeClient() {
@@ -53,14 +52,14 @@ public class CustomBaritonModClient implements ClientModInitializer {
         ClientTickEvents.END_CLIENT_TICK.register(this::onTick);
     }
 
-    private void onTick(MinecraftClient client) {
+    private void onTick(Minecraft client) {
         if (client.player == null) return;
 
         switch (state) {
             case IDLE:
                 // Nothing to watch until a command starts a Baritone process
                 if (isBaritoneActive()) {
-                    lastPos = client.player.getPos();
+                    lastPos = client.player.position();
                     stuckTicks = 0;
                     sampleTickCounter = 0;
                     state = State.WATCHING;
@@ -91,7 +90,7 @@ public class CustomBaritonModClient implements ClientModInitializer {
         }
     }
 
-    private void watchForStuck(MinecraftClient client) {
+    private void watchForStuck(Minecraft client) {
         if (!isBaritoneActive()) {
             // task finished or was stopped elsewhere
             state = State.IDLE;
@@ -102,7 +101,7 @@ public class CustomBaritonModClient implements ClientModInitializer {
         if (sampleTickCounter < CHECK_INTERVAL_TICKS) return;
         sampleTickCounter = 0;
 
-        Vec3d currentPos = client.player.getPos();
+        Vec3 currentPos = client.player.position();
         if (lastPos != null && currentPos.distanceTo(lastPos) < MOVE_EPSILON) {
             stuckTicks += CHECK_INTERVAL_TICKS;
         } else {
@@ -116,7 +115,7 @@ public class CustomBaritonModClient implements ClientModInitializer {
         }
     }
 
-    private void beginRecovery(MinecraftClient client, boolean withJump) {
+    private void beginRecovery(Minecraft client, boolean withJump) {
         IBaritone baritone = getBaritone();
         notify(withJump ? "§eStill stuck — backing up with jump" : "§eStuck detected — backing up");
 
@@ -132,7 +131,7 @@ public class CustomBaritonModClient implements ClientModInitializer {
         state = withJump ? State.RECOVER_JUMP_BACK : State.RECOVER_BACK;
     }
 
-    private void runBackupTimer(MinecraftClient client, boolean withJump) {
+    private void runBackupTimer(Minecraft client, boolean withJump) {
         actionTickCounter++;
         int duration = withJump ? JUMP_BACKUP_TICKS : BACKUP_TICKS;
 
@@ -144,7 +143,7 @@ public class CustomBaritonModClient implements ClientModInitializer {
             }
 
             // Check if that actually moved us
-            Vec3d posAfterBackup = client.player.getPos();
+            Vec3 posAfterBackup = client.player.position();
             boolean moved = lastPos == null || posAfterBackup.distanceTo(lastPos) >= MOVE_EPSILON;
             lastPos = posAfterBackup;
 
@@ -161,10 +160,10 @@ public class CustomBaritonModClient implements ClientModInitializer {
     }
 
     private boolean isBaritoneActive() {
-    IBaritone baritone = getBaritone();
-    return baritone.getPathingBehavior().isPathing()
-            || baritone.getPathingBehavior().hasPath();
-}
+        IBaritone baritone = getBaritone();
+        return baritone.getPathingBehavior().isPathing()
+                || baritone.getPathingBehavior().hasPath();
+    }
 
     private IBaritone getBaritone() {
         return BaritoneAPI.getProvider().getPrimaryBaritone();
@@ -175,6 +174,6 @@ public class CustomBaritonModClient implements ClientModInitializer {
     }
 
     private void notify(String msg) {
-        MinecraftClient.getInstance().inGameHud.getChatHud().addMessage(Text.literal(msg));
+        Minecraft.getInstance().gui.getChat().addMessage(Component.literal(msg));
     }
 }
